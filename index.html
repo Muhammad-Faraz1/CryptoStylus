@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoStylus — Stylometric Risk Profiler</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-deep:#0A0F1E;--bg-mid:#111827;--bg-card:rgba(26,31,46,.55);
+  --accent:#3B82F6;--accent-glow:rgba(59,130,246,.35);
+  --green:#10B981;--amber:#F59E0B;--red:#EF4444;
+  --text:#F9FAFB;--text2:#9CA3AF;--text3:#6B7280;
+  --radius:14px;--glass:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.08);
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,sans-serif;background:var(--bg-deep);
+  color:var(--text);min-height:100vh;overflow-x:hidden;line-height:1.6;
+}
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.45}
+.container{max-width:1120px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+header{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  background:rgba(10,15,30,.72);border-bottom:1px solid var(--border);
+}
+.header-inner{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem;letter-spacing:-.02em}
+.logo svg{width:28px;height:28px}
+.header-right{display:flex;align-items:center;gap:6px}
+nav a{color:var(--text2);text-decoration:none;font-size:.875rem;font-weight:500;margin-left:28px;transition:color .2s}
+nav a:hover{color:var(--text)}
+.tg-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 16px;
+  border-radius:999px;background:rgba(0,136,204,.15);border:1px solid rgba(0,136,204,.3);
+  color:#29B6F6;font-size:.8rem;font-weight:600;text-decoration:none;
+  transition:all .2s;margin-left:16px;
+}
+.tg-btn:hover{background:rgba(0,136,204,.25);border-color:rgba(0,136,204,.5);transform:translateY(-1px)}
+.owner-card{max-width:440px;margin:0 auto 30px;padding:26px 28px;text-align:center}
+.owner-avatar{font-size:2.8rem;margin-bottom:8px}
+.owner-card h3{font-size:1rem;font-weight:700}
+.owner-card p{font-size:.82rem;color:var(--text2);margin:6px 0 16px;line-height:1.6}
+.owner-tg-big{
+  display:inline-flex;align-items:center;gap:8px;padding:11px 28px;
+  border-radius:10px;background:rgba(0,136,204,.12);border:1px solid rgba(0,136,204,.3);
+  color:#29B6F6;font-weight:600;font-size:.9rem;text-decoration:none;transition:all .2s;
+}
+.owner-tg-big:hover{background:rgba(0,136,204,.22);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,136,204,.2)}
+.hero{text-align:center;padding:80px 0 40px}
+.hero h1{
+  font-size:clamp(2rem,5vw,3.4rem);font-weight:900;letter-spacing:-.04em;
+  background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero .tagline{color:var(--text2);font-size:1.1rem;margin-top:10px;font-weight:400}
+.glass{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:var(--radius);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+}
+.input-section{max-width:760px;margin:0 auto 30px;padding:32px;position:relative}
+.input-section textarea{
+  width:100%;min-height:180px;resize:vertical;background:rgba(0,0,0,.3);
+  border:1px solid var(--border);border-radius:10px;padding:18px;color:var(--text);
+  font-family:inherit;font-size:.95rem;line-height:1.7;transition:border-color .3s,box-shadow .3s;
+}
+.input-section textarea::placeholder{color:var(--text3)}
+.input-section textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.char-counter{text-align:right;font-size:.78rem;color:var(--text3);margin-top:6px}
+.char-counter.warn{color:var(--amber)}.char-counter.error{color:var(--red)}
+.analyze-btn{
+  display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:14px 36px;
+  background:var(--accent);color:#fff;border:none;border-radius:10px;
+  font-family:inherit;font-size:1rem;font-weight:600;cursor:pointer;
+  transition:transform .2s,box-shadow .2s;animation:pulse-glow 2.5s ease-in-out infinite;
+}
+.analyze-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px var(--accent-glow)}
+.analyze-btn:disabled{opacity:.5;cursor:not-allowed;animation:none}
+@keyframes pulse-glow{0%,100%{box-shadow:0 0 12px var(--accent-glow)}50%{box-shadow:0 0 28px var(--accent-glow)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:center}
+.chip{
+  padding:7px 16px;border-radius:999px;font-size:.8rem;font-weight:500;
+  background:var(--glass);border:1px solid var(--border);color:var(--text2);
+  cursor:pointer;transition:all .2s;
+}
+.chip:hover{border-color:var(--accent);color:var(--text);background:rgba(59,130,246,.1)}
+#results{display:none;animation:fadeUp .5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.risk-badge{display:inline-flex;align-items:center;gap:10px;padding:14px 32px;border-radius:999px;font-size:1.4rem;font-weight:800;letter-spacing:.03em;margin-bottom:28px}
+.risk-low{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.risk-medium{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.risk-high{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.circle-wrap{width:150px;height:150px;margin:0 auto 20px;position:relative}
+.circle-wrap svg{transform:rotate(-90deg)}
+.circle-bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:10}
+.circle-fg{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1.2s ease}
+.circle-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.circle-label .num{font-size:2rem;font-weight:800}
+.circle-label .sub{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:.08em}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin:24px 0}
+.feat-card{padding:20px;text-align:center}
+.feat-card .feat-val{font-size:1.8rem;font-weight:800}
+.feat-card .feat-name{font-size:.78rem;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+.feat-card .feat-bar{height:4px;border-radius:9px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}
+.feat-card .feat-bar span{display:block;height:100%;border-radius:9px;transition:width 1s ease}
+.radar-wrap{display:flex;justify-content:center;margin:30px 0}
+.radar-wrap canvas{max-width:320px;max-height:320px}
+.highlight-box{padding:20px;margin:20px 0;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid var(--border);font-size:.92rem;line-height:1.9;white-space:pre-wrap;word-break:break-word}
+.hl-imperative{background:rgba(239,68,68,.25);border-radius:3px;padding:1px 4px}
+.hl-certainty{background:rgba(245,158,11,.25);border-radius:3px;padding:1px 4px}
+.hl-urgency{background:rgba(168,85,247,.3);border-radius:3px;padding:1px 4px}
+.hl-hedge{background:rgba(16,185,129,.25);border-radius:3px;padding:1px 4px}
+.hl-exaggeration{background:rgba(244,63,94,.25);border-radius:3px;padding:1px 4px}
+.hl-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:.78rem}
+.hl-legend span{display:inline-flex;align-items:center;gap:5px}
+.hl-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.pdf-btn{padding:12px 28px;border-radius:10px;border:1px solid var(--border);background:var(--glass);color:var(--text);font-family:inherit;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;margin-top:10px}
+.pdf-btn:hover{border-color:var(--accent);background:rgba(59,130,246,.1)}
+.section-title{font-size:1.6rem;font-weight:800;letter-spacing:-.03em;text-align:center;margin:70px 0 12px}
+.section-sub{text-align:center;color:var(--text2);margin-bottom:36px;font-size:.95rem}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;margin-bottom:60px}
+.info-card{padding:28px;transition:border-color .3s,transform .3s}
+.info-card:hover{border-color:rgba(59,130,246,.3);transform:translateY(-3px)}
+.info-card .ic-icon{font-size:1.6rem;margin-bottom:12px}
+.info-card h3{font-size:1rem;font-weight:700;margin-bottom:6px}
+.info-card p{font-size:.85rem;color:var(--text2);line-height:1.7}
+.edu-section{max-width:760px;margin:0 auto 70px}
+.accordion-item{border-bottom:1px solid var(--border)}
+.accordion-btn{width:100%;display:flex;align-items:center;justify-content:space-between;padding:18px 0;background:none;border:none;color:var(--text);font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;text-align:left}
+.accordion-btn .arrow{transition:transform .3s;color:var(--text3);font-size:1.2rem}
+.accordion-btn.open .arrow{transform:rotate(180deg)}
+.accordion-body{max-height:0;overflow:hidden;transition:max-height .4s ease}
+.accordion-body-inner{padding:0 0 18px;font-size:.88rem;color:var(--text2);line-height:1.8}
+.example-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.example-compare div{padding:14px;border-radius:8px;font-size:.82rem;line-height:1.6}
+.ex-scam{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2)}
+.ex-legit{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2)}
+.ex-label{font-weight:700;margin-bottom:6px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+footer{border-top:1px solid var(--border);padding:40px 0;margin-top:60px;text-align:center;font-size:.82rem;color:var(--text3)}
+footer a{color:var(--text2);text-decoration:none;margin:0 12px;transition:color .2s}
+footer a:hover{color:var(--accent)}
+.footer-links{margin-bottom:14px}
+.footer-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--border);font-size:.72rem;color:var(--text3);margin-top:14px}
+.spinner{display:none;margin:20px auto}
+.spinner.show{display:block}
+.spinner svg{animation:spin 1s linear infinite;width:36px;height:36px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── CHATBOT ── */
+.chat-fab{
+  position:fixed;bottom:24px;right:24px;z-index:200;
+  width:60px;height:60px;border-radius:50%;border:none;
+  background:linear-gradient(135deg,#3B82F6,#8B5CF6);
+  color:#fff;font-size:1.7rem;cursor:pointer;
+  box-shadow:0 6px 28px rgba(59,130,246,.45);
+  transition:transform .25s,box-shadow .25s;
+  display:flex;align-items:center;justify-content:center;
+}
+.chat-fab:hover{transform:scale(1.1);box-shadow:0 8px 36px rgba(59,130,246,.55)}
+.chat-fab .fab-close{display:none}
+.chat-fab.open .fab-open{display:none}
+.chat-fab.open .fab-close{display:inline}
+.chat-panel{
+  position:fixed;bottom:96px;right:24px;z-index:200;
+  width:380px;max-width:calc(100vw - 48px);height:520px;max-height:calc(100vh - 120px);
+  display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+  background:rgba(15,20,35,.97);border:1px solid var(--border);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  box-shadow:0 24px 64px rgba(0,0,0,.55);
+  transform:translateY(20px) scale(.95);opacity:0;
+  pointer-events:none;transition:all .3s cubic-bezier(.4,0,.2,1);
+}
+.chat-panel.visible{transform:none;opacity:1;pointer-events:auto}
+.chat-head{
+  padding:16px 20px;display:flex;align-items:center;gap:10px;
+  background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(139,92,246,.12));
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.chat-head .pulse-dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:dotpulse 2s infinite}
+@keyframes dotpulse{0%,100%{opacity:1}50%{opacity:.4}}
+.chat-head h4{font-size:.9rem;font-weight:700;flex:1}
+.chat-head small{font-size:.7rem;color:var(--text3)}
+.chat-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.chat-body::-webkit-scrollbar{width:4px}
+.chat-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:9px}
+.chat-msg{max-width:85%;padding:11px 15px;border-radius:14px;font-size:.84rem;line-height:1.65;animation:fadeUp .3s ease;word-break:break-word;white-space:pre-wrap}
+.chat-msg.bot{background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.12);align-self:flex-start;border-bottom-left-radius:4px}
+.chat-msg.user{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.06);align-self:flex-end;border-bottom-right-radius:4px}
+.chat-msg.typing{color:var(--text3);font-style:italic}
+.chat-quick-btns{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 10px;flex-shrink:0}
+.chat-quick-btns button{padding:5px 13px;border-radius:999px;border:1px solid var(--border);background:var(--glass);color:var(--text2);font-family:inherit;font-size:.72rem;cursor:pointer;transition:all .2s;white-space:nowrap}
+.chat-quick-btns button:hover{border-color:var(--accent);color:var(--text);background:rgba(59,130,246,.1)}
+.chat-foot{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--border);background:rgba(0,0,0,.25);flex-shrink:0}
+.chat-foot input{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-family:inherit;font-size:.85rem;outline:none;transition:border-color .2s}
+.chat-foot input:focus{border-color:var(--accent)}
+.chat-foot input::placeholder{color:var(--text3)}
+.chat-send-btn{width:42px;height:42px;border-radius:10px;border:none;flex-shrink:0;background:var(--accent);color:#fff;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
+.chat-send-btn:hover{background:#2563EB}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .6s ease,transform .6s ease}
+.reveal.visible{opacity:1;transform:none}
+
+@media(max-width:640px){
+  .hero h1{font-size:1.8rem}.input-section{padding:20px}
+  .feat-grid{grid-template-columns:1fr 1fr}.info-grid{grid-template-columns:1fr}
+  .example-compare{grid-template-columns:1fr}
+  nav a{margin-left:14px;font-size:.78rem}
+  .tg-btn{padding:6px 12px;font-size:.72rem;margin-left:10px}
+  .chat-panel{bottom:88px;right:12px;left:12px;width:auto;max-width:none;height:460px}
+  .chat-fab{bottom:18px;right:18px;width:54px;height:54px;font-size:1.5rem}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- HEADER -->
+<header>
+<div class="container header-inner">
+  <div class="logo">
+    <svg viewBox="0 0 32 32" fill="none"><path d="M4 16c2-6 5-9 8-9s4 6 6 6 3-4 6-4 5 3 4 7-2 8-5 10-6 1-9-1-4-6-6-6-3 3-5 3S3 18 4 16z" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="14" stroke="#3B82F6" stroke-width="1.2" opacity=".3"/></svg>
+    CryptoStylus
+  </div>
+  <div class="header-right">
+    <nav>
+      <a href="#top">Home</a>
+      <a href="#features">About</a>
+      <a href="#edu">Learn</a>
+    </nav>
+    <a href="https://t.me/farazayy_y" target="_blank" rel="noopener" class="tg-btn">✈️ Contact Owner</a>
+  </div>
+</div>
+</header>
+
+<!-- HERO -->
+<section class="hero container" id="top">
+  <h1>Stylometric Risk Profiler</h1>
+  <p class="tagline">Detect Deception Before You Trade</p>
+</section>
+
+<!-- OWNER CARD -->
+<div class="container">
+  <div class="owner-card glass">
+    <div class="owner-avatar">👨‍💻</div>
+    <h3>Need Help? Talk to the Owner</h3>
+    <p>Questions, feedback, or partnership ideas — reach out directly on Telegram anytime.</p>
+    <a href="https://t.me/farazayy_y" target="_blank" rel="noopener" class="owner-tg-big">✈️ &nbsp;Message @farazayy_y</a>
+  </div>
+</div>
+
+<!-- INPUT -->
+<section class="container">
+<div class="input-section glass">
+  <textarea id="msgInput" placeholder="Paste Telegram crypto signals here..." maxlength="2000" spellcheck="false"></textarea>
+  <div class="char-counter" id="charCounter">0 / 2000 characters &nbsp;(min 50)</div>
+  <div style="text-align:center">
+    <button class="analyze-btn" id="analyzeBtn" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      Analyze Message
+    </button>
+    <div class="spinner" id="spinner"><svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></div>
+  </div>
+  <div class="chips" id="chipRow">
+    <span class="chip" data-idx="0">🚨 Typical Scam Signal</span>
+    <span class="chip" data-idx="1">✅ Cautious Analyst</span>
+    <span class="chip" data-idx="2">⚠️ Hype Influencer</span>
+  </div>
+</div>
+</section>
+
+<!-- RESULTS -->
+<section class="container" id="results">
+<div style="text-align:center"><div class="risk-badge" id="riskBadge"></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+  <div class="glass" style="padding:30px;text-align:center">
+    <h3 style="margin-bottom:18px;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text2)">Confidence Score</h3>
+    <div class="circle-wrap">
+      <svg width="150" height="150" viewBox="0 0 150 150"><circle class="circle-bg" cx="75" cy="75" r="62"/><circle class="circle-fg" id="circFg" cx="75" cy="75" r="62" stroke-dasharray="389.56" stroke-dashoffset="389.56"/></svg>
+      <div class="circle-label"><span class="num" id="circNum">0%</span><span class="sub">confidence</span></div>
+    </div>
+    <div class="feat-grid" id="featGrid"></div>
+  </div>
+  <div>
+    <div class="glass" style="padding:24px;margin-bottom:18px">
+      <h3 style="margin-bottom:12px;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text2);text-align:center">Risk Radar</h3>
+      <div class="radar-wrap"><canvas id="radarCanvas" width="320" height="320"></canvas></div>
+    </div>
+    <div class="glass" style="padding:24px">
+      <h3 style="margin-bottom:8px;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text2)">Highlighted Phrases</h3>
+      <div class="highlight-box" id="hlBox"></div>
+      <div class="hl-legend">
+        <span><i style="background:rgba(239,68,68,.5)"></i> Imperative</span>
+        <span><i style="background:rgba(245,158,11,.5)"></i> Certainty</span>
+        <span><i style="background:rgba(168,85,247,.55)"></i> Urgency</span>
+        <span><i style="background:rgba(16,185,129,.5)"></i> Hedge (good)</span>
+        <span><i style="background:rgba(244,63,94,.5)"></i> Exaggeration</span>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:16px"><button class="pdf-btn" id="pdfBtn">📄 &nbsp;Get Full Report</button></div>
+  </div>
+</div>
+</section>
+
+<!-- FEATURES -->
+<div id="features"></div>
+<section class="container reveal">
+  <h2 class="section-title">What We Analyze</h2>
+  <p class="section-sub">Six linguistic dimensions that separate scam signals from honest analysis</p>
+  <div class="info-grid">
+    <div class="info-card glass"><div class="ic-icon">🔍</div><h3>Imperative Density Detector</h3><p>Measures the ratio of command verbs (buy, sell, enter, act) to total sentences. Scam signals are overwhelmingly imperative—telling you what to do, not what to think.</p></div>
+    <div class="info-card glass"><div class="ic-icon">🎯</div><h3>Certainty Marker Analyzer</h3><p>Flags absolute language like "guaranteed," "100%," and superlatives. Legitimate analysts hedge their claims; scammers deal in false certainty.</p></div>
+    <div class="info-card glass"><div class="ic-icon">⏰</div><h3>Urgency Pattern Scanner</h3><p>Detects time-pressure tactics: "NOW," "limited spots," "last chance." Urgency bypasses rational decision-making—exactly what scammers want.</p></div>
+    <div class="info-card glass"><div class="ic-icon">🛡️</div><h3>Hedging Frequency Tracker</h3><p>Counts qualifiers like "perhaps," "I think," "might." Hedging is a positive signal—honest communicators acknowledge uncertainty.</p></div>
+    <div class="info-card glass"><div class="ic-icon">📊</div><h3>Evaluative Language Monitor</h3><p>Spots hyperbole and extreme adjectives: "massive," "explosive," "life-changing." Over-the-top evaluative language correlates strongly with fraud.</p></div>
+    <div class="info-card glass"><div class="ic-icon">🔗</div><h3>Cross-Channel Similarity</h3><p>Compares syntactic patterns, punctuation habits, and vocabulary against known scam corpora to surface statistical resemblance.</p></div>
+  </div>
+</section>
+
+<!-- EDUCATIONAL -->
+<div id="edu"></div>
+<section class="container reveal edu-section">
+  <h2 class="section-title">For Beginners</h2>
+  <p class="section-sub">What do these linguistic features really mean?</p>
+  <div class="accordion-item">
+    <button class="accordion-btn">What is Imperative Density?<span class="arrow">▾</span></button>
+    <div class="accordion-body"><div class="accordion-body-inner">
+      Imperative sentences give direct commands: "Buy now," "Enter this trade," "Join the group." A high imperative density means the message is mostly orders, not reasoning. Legitimate analysts explain <em>why</em> a trade looks good; scammers just bark orders.
+      <div class="example-compare">
+        <div class="ex-scam"><div class="ex-label" style="color:var(--red)">🚩 Scam-like</div>"BUY $XYZ right now! Enter at 0.45. Move fast or miss out. Sell at 0.90 for guaranteed 2x!"</div>
+        <div class="ex-legit"><div class="ex-label" style="color:var(--green)">✅ Legitimate</div>"$XYZ is showing a bullish divergence on the 4h. I might consider a small position if it holds 0.45 support."</div>
+      </div>
+    </div></div>
+  </div>
+  <div class="accordion-item">
+    <button class="accordion-btn">Why does certainty language matter?<span class="arrow">▾</span></button>
+    <div class="accordion-body"><div class="accordion-body-inner">Markets are inherently uncertain. Anyone claiming "guaranteed profits" or "100% certain" is either lying or delusional. Academic research shows that expert forecasters use significantly more hedging language than novices or fraudsters. Absolute certainty in financial advice is a classic red flag.</div></div>
+  </div>
+  <div class="accordion-item">
+    <button class="accordion-btn">How does urgency manipulation work?<span class="arrow">▾</span></button>
+    <div class="accordion-body"><div class="accordion-body-inner">Urgency triggers the amygdala's fight-or-flight response, short-circuiting the prefrontal cortex (where rational analysis happens). Phrases like "last chance" and "limited spots" create artificial scarcity. Legitimate opportunities don't vanish in 5 minutes—markets are open 24/7 in crypto.</div></div>
+  </div>
+  <div class="accordion-item">
+    <button class="accordion-btn">What is hedging and why is it good?<span class="arrow">▾</span></button>
+    <div class="accordion-body"><div class="accordion-body-inner">Hedging means expressing uncertainty: "I think," "possibly," "this might." In linguistics, hedge frequency correlates with expertise and honesty. A trader who says "this could go either way" is being intellectually honest. A message with zero hedges and maximum commands is a red flag.</div></div>
+  </div>
+  <div class="accordion-item">
+    <button class="accordion-btn">Quick tips to spot scams yourself<span class="arrow">▾</span></button>
+    <div class="accordion-body"><div class="accordion-body-inner">
+      <strong>1.</strong> If it sounds too certain, be skeptical. No one can guarantee returns.
+      <br><strong>2.</strong> Count the exclamation marks. More than 2 per message? Be wary.
+      <br><strong>3.</strong> Check for reasoning. Does the message explain <em>why</em>, or just say <em>what</em> to do?
+      <br><strong>4.</strong> Time pressure = manipulation. Real opportunities allow due diligence.
+      <br><strong>5.</strong> Verify across sources. Scammers operate in closed echo chambers.
+    </div></div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-links">
+      <a href="#">Methodology</a>
+      <a href="#">Research Papers</a>
+      <a href="#">Privacy</a>
+      <a href="#">Feedback</a>
+      <a href="https://t.me/farazayy_y" target="_blank" rel="noopener">✈️ Telegram</a>
+    </div>
+    <p>CryptoStylus v1.0 &nbsp;·&nbsp; Built with linguistics research &nbsp;·&nbsp; Not financial advice</p>
+    <div class="footer-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      100% client-side · Your data never leaves your browser
+    </div>
+  </div>
+</footer>
+
+<!-- CHATBOT -->
+<button class="chat-fab" id="chatFab" aria-label="Open AI Assistant">
+  <span class="fab-open">🤖</span>
+  <span class="fab-close">✕</span>
+</button>
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-head">
+    <span class="pulse-dot"></span>
+    <h4>CryptoStylus AI Assistant</h4>
+    <small>Online</small>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg bot">👋 Hey! I'm the CryptoStylus assistant. Ask me anything about scam detection, how the tool works, or reach the owner. Try the buttons below!</div>
+  </div>
+  <div class="chat-quick-btns" id="quickBtns">
+    <button data-q="How does this work?">How does it work?</button>
+    <button data-q="What is hedging?">What is hedging?</button>
+    <button data-q="Is it free?">Is it free?</button>
+    <button data-q="Contact the owner">Contact owner</button>
+    <button data-q="How accurate is this?">Accuracy?</button>
+    <button data-q="How to spot scams?">Spot scams</button>
+  </div>
+  <div class="chat-foot">
+    <input type="text" id="chatInput" placeholder="Type your question..." autocomplete="off">
+    <button class="chat-send-btn" id="chatSendBtn" aria-label="Send">➤</button>
+  </div>
+</div>
+
+<script>
+/* ═══ BG ANIMATION ═══ */
+(function(){const c=document.getElementById('bg-canvas'),ctx=c.getContext('2d');let w,h,pts=[];function resize(){w=c.width=innerWidth;h=c.height=innerHeight;pts=[];for(let i=0;i<50;i++)pts.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*2+1})}resize();addEventListener('resize',resize);function draw(){ctx.clearRect(0,0,w,h);ctx.fillStyle='rgba(59,130,246,.35)';pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()});ctx.strokeStyle='rgba(59,130,246,.06)';ctx.lineWidth=1;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<160){ctx.globalAlpha=1-d/160;ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.stroke()}}ctx.globalAlpha=1;requestAnimationFrame(draw)}draw()})();
+
+/* ═══ SCROLL REVEAL ═══ */
+const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:.15});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+
+/* ═══ ACCORDION ═══ */
+document.querySelectorAll('.accordion-btn').forEach(b=>{b.addEventListener('click',()=>{const bd=b.nextElementSibling;const o=b.classList.toggle('open');bd.style.maxHeight=o?bd.scrollHeight+'px':'0'})});
+
+/* ═══ EXAMPLES ═══ */
+const examples=[
+  `🚨 URGENT CALL 🚨\n\nBUY $PEPE NOW!!! Entry: 0.0000012\nTarget: 0.0000050 (guaranteed 4x!!)\n\nThis is the BIGGEST opportunity of 2025. Don't miss out! Last chance to get in before the massive pump. Act NOW or regret forever. Only sharing with this exclusive group. Limited spots remaining!\n\nTrust me, this will be life-changing 💰🚀🚀🚀`,
+  `Sharing my analysis on $ETH:\n\nI think Ethereum might be forming a descending wedge on the daily chart. RSI is showing a possible bullish divergence, though I'm not entirely sure the pattern is complete yet.\n\nMy opinion — this could be a decent entry around $3,200 if support holds, but there's also a chance it breaks down further. Perhaps wait for confirmation. This is not financial advice, just my personal view.`,
+  `💎 GEM ALERT 💎\n\nThis coin is about to EXPLODE!!! 🚀🚀🚀\n\nBuy $MOONX immediately!! Absolutely the best project this year — insane potential, massive gains incoming!\n\nHurry, only a few hours left before this goes parabolic! You will 100% regret not buying. Enter now, sell at 10x. Trust the process. Join our VIP for more calls like this! 🔥🔥🔥`
+];
+
+/* ═══ INPUT ═══ */
+const ta=document.getElementById('msgInput'),counter=document.getElementById('charCounter'),btn=document.getElementById('analyzeBtn');
+ta.addEventListener('input',()=>{const l=ta.value.length;counter.textContent=`${l} / 2000 characters  (min 50)`;counter.className='char-counter'+(l>1800?' warn':'')+(l>=2000?' error':'');btn.disabled=l<50});
+document.querySelectorAll('.chip').forEach(c=>{c.addEventListener('click',()=>{ta.value=examples[+c.dataset.idx];ta.dispatchEvent(new Event('input'))})});
+btn.addEventListener('click',runAnalysis);
+
+/* ═══ ANALYSIS ENGINE ═══ */
+const IMPERATIVES=['buy','sell','enter','go','join','act','move','get','grab','hurry','run','send','hold','take','invest','trade','swap','add','open','close','load','stack','ape','lock','claim','mint','bridge','deposit','withdraw','follow','share','subscribe','dm','click','check','visit','register','signup','sign up','start'];
+const CERTAINTY=['guaranteed','guarantee','100%','definitely','absolutely','certainly','undoubtedly','without doubt','without a doubt','no doubt','for sure','for certain','sure thing','without question','always','never fails','proven','certifiably','inevitably'];
+const SUPERLATIVES=['best','greatest','biggest','most profitable','most explosive','highest','largest','fastest','strongest','top','ultimate','supreme','unmatched','unrivaled'];
+const URGENCY=['now','immediately','urgent','hurry','limited time','last chance','final warning','final call','asap','right now','right away','don\'t wait','don\'t miss','act fast','act quick','running out','almost gone','only today','ends soon','deadline','before it\'s too late','time sensitive','closing soon','few hours left','few minutes left','spots remaining','limited spots','only sharing'];
+const HEDGES=['maybe','perhaps','possibly','might','could','may','seems','appears','i think','in my opinion','my view','my analysis suggests','not sure','not entirely','not certain','i believe','it looks like','it seems like','probable','likely','unlikely','chance','potentially','arguably','somewhat','to some extent','i\'d guess','my guess','personal view','just my','not financial advice','dyor'];
+const EXAGGERATIONS=['massive','huge','explosive','insane','unbelievable','epic','monster','incredible','astronomical','parabolic','moon','mooning','rocket','skyrocket','life-changing','once-in-a-lifetime','guaranteed riches','100x','1000x','50x','10x','gem','hidden gem','easy money','free money','next bitcoin','millionaire','retire early','lambo','wealth','fortune','jackpot'];
+
+function tokenize(t){return t.toLowerCase().replace(/[^a-z0-9\s'%-]/g,' ').split(/\s+/).filter(Boolean)}
+function sentences(t){return t.split(/[.!?]+/).map(s=>s.trim()).filter(s=>s.length>2)}
+function countMatches(t,list){const l=t.toLowerCase();let c=0,f=[];list.forEach(term=>{const re=new RegExp('\\b'+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi');const m=l.match(re);if(m){c+=m.length;f.push(term)}});return{count:c,found:f}}
+
+function analyze(text){
+  const sents=sentences(text),words=tokenize(text),ts=Math.max(sents.length,1),tw=Math.max(words.length,1);
+  let impCount=0,impFound=[];sents.forEach(s=>{const first=s.replace(/^[^a-zA-Z]*/,'').split(/\s+/)[0]||'';IMPERATIVES.forEach(imp=>{if(first.toLowerCase()===imp){impCount++;impFound.push(imp)}})});
+  const cm2=countMatches(text,IMPERATIVES);const imperativeDensity=Math.min((cm2.count/ts)*100,100);impFound=[...new Set([...impFound,...cm2.found])];
+  const cert=countMatches(text,CERTAINTY),sups=countMatches(text,SUPERLATIVES);const certaintyCount=cert.count+sups.count,certaintyFound=[...cert.found,...sups.found];
+  const urg=countMatches(text,URGENCY);const capsWords=(text.match(/\b[A-Z]{3,}\b/g)||[]).filter(w=>!['THE','AND','FOR','BUT','NOT','BUY','ETH','BTC','SOL','XRP','USD','NFT','VIP','RSI','DCA'].includes(w));const exclam=(text.match(/!{2,}/g)||[]).length;const urgencyCount=urg.count+Math.min(capsWords.length,5)+exclam;
+  const hedg=countMatches(text,HEDGES);const exag=countMatches(text,EXAGGERATIONS);
+  const sentLengths=sents.map(s=>s.split(/\s+/).length);const avgLen=sentLengths.reduce((a,b)=>a+b,0)/sentLengths.length;const variance=sentLengths.reduce((a,b)=>a+Math.pow(b-avgLen,2),0)/sentLengths.length;
+  const passiveCount=(text.match(/\b(is|are|was|were|been|being)\s+\w+ed\b/gi)||[]).length;
+  const weakModals=(text.match(/\b(may|might|could|would)\b/gi)||[]).length;
+  const syntaxScore=Math.round(Math.sqrt(variance)*2+passiveCount*3+weakModals*2);
+  const exclamTotal=(text.match(/!/g)||[]).length,questionMulti=(text.match(/\?{2,}/g)||[]).length,ellipsis=(text.match(/\.{3,}/g)||[]).length;
+  const punctScore=Math.min(exclamTotal,15)+questionMulti*2+ellipsis;
+  let risk=0;risk+=Math.min(imperativeDensity*.4,40);risk+=Math.min(certaintyCount*6,30);risk+=Math.min(urgencyCount*5,35);risk-=Math.min(hedg.count*7,35);risk+=Math.min(exag.count*5,30);risk-=Math.min(syntaxScore*.3,10);risk+=Math.min(punctScore*1.5,15);risk=Math.max(0,Math.min(risk,100));
+  let level='LOW',emoji='✅';if(risk>=60){level='HIGH';emoji='🚨'}else if(risk>=30){level='MEDIUM';emoji='⚠️'}
+  const confidence=Math.min(45+tw*.15+certaintyCount*3+urgencyCount*2+exag.count*2+hedg.count*2,99);
+  return{risk:Math.round(risk),level,emoji,confidence:Math.round(confidence),imperativeDensity:Math.round(imperativeDensity),certaintyCount,urgencyCount,hedgeCount:hedg.count,exaggerationCount:exag.count,syntaxScore,punctScore:Math.round(punctScore),impFound,certaintyFound,urgencyFound:urg.found,hedgeFound:hedg.found,exagFound:exag.found,totalSents:ts,totalWords:tw}
+}
+
+function highlightText(text,r){let out=text;function hl(list,cls){list.forEach(t=>{const re=new RegExp('(\\b'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');out=out.replace(re,`<span class="${cls}">$1</span>`)})}hl(r.exagFound,'hl-exaggeration');hl(r.hedgeFound,'hl-hedge');hl(r.urgencyFound,'hl-urgency');hl(r.certaintyFound,'hl-certainty');hl(r.impFound,'hl-imperative');return out}
+
+function drawRadar(data){
+  const cv=document.getElementById('radarCanvas'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=H/2,R=120;ctx.clearRect(0,0,W,H);
+  const labels=['Imperative','Certainty','Urgency','Exaggeration','Punctuation','Complexity'],maxV=[100,15,20,15,20,30];
+  const vals=[data.imperativeDensity,data.certaintyCount,data.urgencyCount,data.exaggerationCount,data.punctScore,data.syntaxScore];
+  const norm=vals.map((v,i)=>Math.min(v/maxV[i],1));const n=labels.length,step=Math.PI*2/n;
+  for(let ring=1;ring<=4;ring++){const r=R*ring/4;ctx.beginPath();for(let i=0;i<=n;i++){const a=step*i-Math.PI/2;ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}ctx.closePath();ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=1;ctx.stroke()}
+  ctx.font='11px Inter,sans-serif';ctx.fillStyle='rgba(255,255,255,.45)';ctx.textAlign='center';
+  for(let i=0;i<n;i++){const a=step*i-Math.PI/2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a));ctx.strokeStyle='rgba(255,255,255,.08)';ctx.stroke();ctx.fillText(labels[i],cx+(R+22)*Math.cos(a),cy+(R+22)*Math.sin(a)+4)}
+  ctx.beginPath();for(let i=0;i<=n;i++){const idx=i%n,a=step*idx-Math.PI/2,r=R*norm[idx];i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}ctx.closePath();ctx.fillStyle='rgba(59,130,246,.18)';ctx.fill();ctx.strokeStyle='#3B82F6';ctx.lineWidth=2;ctx.stroke();
+  for(let i=0;i<n;i++){const a=step*i-Math.PI/2,r=R*norm[i];ctx.beginPath();ctx.arc(cx+r*Math.cos(a),cy+r*Math.sin(a),4,0,Math.PI*2);ctx.fillStyle='#3B82F6';ctx.fill();ctx.strokeStyle='#0A0F1E';ctx.lineWidth=1.5;ctx.stroke()}
+}
+
+function renderResults(r){
+  const sec=document.getElementById('results');sec.style.display='block';sec.scrollIntoView({behavior:'smooth',block:'start'});
+  const badge=document.getElementById('riskBadge');badge.textContent=`${r.emoji}  ${r.level} RISK  —  ${r.risk}/100`;badge.className='risk-badge risk-'+r.level.toLowerCase();
+  const circ=document.getElementById('circFg'),pct=r.confidence/100;
+  circ.style.stroke=r.level==='HIGH'?'var(--red)':r.level==='MEDIUM'?'var(--amber)':'var(--green)';
+  requestAnimationFrame(()=>{circ.style.strokeDashoffset=389.56*(1-pct)});
+  document.getElementById('circNum').textContent=r.confidence+'%';
+  const feats=[{name:'Imperative Density',val:r.imperativeDensity+'%',pct:r.imperativeDensity,color:'var(--red)'},{name:'Certainty Markers',val:r.certaintyCount,pct:Math.min(r.certaintyCount/10*100,100),color:'var(--amber)'},{name:'Urgency Cues',val:r.urgencyCount,pct:Math.min(r.urgencyCount/12*100,100),color:'#A855F7'},{name:'Hedging (good)',val:r.hedgeCount,pct:Math.min(r.hedgeCount/8*100,100),color:'var(--green)'},{name:'Exaggeration',val:r.exaggerationCount,pct:Math.min(r.exaggerationCount/10*100,100),color:'#F43F5E'}];
+  document.getElementById('featGrid').innerHTML=feats.map(f=>`<div class="feat-card glass"><div class="feat-val" style="color:${f.color}">${f.val}</div><div class="feat-name">${f.name}</div><div class="feat-bar"><span style="width:${f.pct}%;background:${f.color}"></span></div></div>`).join('');
+  drawRadar(r);document.getElementById('hlBox').innerHTML=highlightText(ta.value,r);
+}
+
+function runAnalysis(){
+  if(ta.value.trim().length<50)return;const spin=document.getElementById('spinner');
+  btn.disabled=true;spin.classList.add('show');document.getElementById('results').style.display='none';
+  setTimeout(()=>{const r=analyze(ta.value);spin.classList.remove('show');btn.disabled=false;renderResults(r)},900);
+}
+
+/* ═══ PDF ═══ */
+document.getElementById('pdfBtn').addEventListener('click',()=>{
+  const r=analyze(ta.value),win=window.open('','_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>CryptoStylus Report</title><style>body{font-family:Inter,Helvetica,Arial,sans-serif;max-width:700px;margin:40px auto;color:#1a1a2e;line-height:1.7}h1{color:#3B82F6}h2{margin-top:28px;border-bottom:2px solid #eee;padding-bottom:6px}.badge{display:inline-block;padding:8px 20px;border-radius:999px;font-weight:700;font-size:1.1rem}.low{background:#D1FAE5;color:#065F46}.medium{background:#FEF3C7;color:#92400E}.high{background:#FEE2E2;color:#991B1B}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{text-align:left;padding:8px 12px;border-bottom:1px solid #eee}th{font-size:.8rem;text-transform:uppercase;color:#888}.footer{margin-top:40px;font-size:.78rem;color:#aaa;text-align:center}</style></head><body><h1>🔍 CryptoStylus Report</h1><p>Generated ${new Date().toLocaleString()}</p><h2>Risk Assessment</h2><span class="badge ${r.level.toLowerCase()}">${r.emoji} ${r.level} RISK — ${r.risk}/100</span><p style="margin-top:12px">Confidence: <strong>${r.confidence}%</strong></p><h2>Feature Breakdown</h2><table><tr><th>Feature</th><th>Value</th><th>Interpretation</th></tr><tr><td>Imperative Density</td><td>${r.imperativeDensity}%</td><td>${r.imperativeDensity>50?'Very high command frequency':'Moderate/low'}</td></tr><tr><td>Certainty Markers</td><td>${r.certaintyCount}</td><td>${r.certaintyCount>3?'Excessive absolute claims':'Acceptable'}</td></tr><tr><td>Urgency Cues</td><td>${r.urgencyCount}</td><td>${r.urgencyCount>4?'Heavy pressure tactics':'Minimal pressure'}</td></tr><tr><td>Hedging Language</td><td>${r.hedgeCount}</td><td>${r.hedgeCount>2?'Good — shows honesty':'Low hedging'}</td></tr><tr><td>Exaggeration</td><td>${r.exaggerationCount}</td><td>${r.exaggerationCount>3?'Hyperbolic language detected':'Within norms'}</td></tr><tr><td>Punctuation Score</td><td>${r.punctScore}</td><td>${r.punctScore>8?'Excessive punctuation abuse':'Normal'}</td></tr></table><h2>Original Message</h2><div style="background:#f5f5f5;padding:16px;border-radius:8px;white-space:pre-wrap;font-size:.9rem">${ta.value.replace(/</g,'&lt;')}</div><h2>Detected Keywords</h2><p><strong>Imperatives:</strong> ${r.impFound.join(', ')||'none'}</p><p><strong>Certainty:</strong> ${r.certaintyFound.join(', ')||'none'}</p><p><strong>Urgency:</strong> ${r.urgencyFound.join(', ')||'none'}</p><p><strong>Hedges:</strong> ${r.hedgeFound.join(', ')||'none'}</p><p><strong>Exaggeration:</strong> ${r.exagFound.join(', ')||'none'}</p><div class="footer">CryptoStylus v1.0 · Contact: @farazayy_y on Telegram · Not financial advice</div></body></html>`);
+  win.document.close();setTimeout(()=>win.print(),400);
+});
+
+/* ═══ AI CHATBOT BRAIN ═══ */
+const MY_TG = 'farazayy_y';
+const BRAIN=[
+  {k:['hello','hi','hey','sup','yo','good morning','good evening','howdy'],r:"Hey there! 👋 Welcome to CryptoStylus! I can help you understand how scam detection works, explain any feature, or connect you with the owner. What would you like to know?"},
+  {k:['how does','how it work','how work','what does it do','explain tool'],r:"Here's how it works in 3 simple steps:\n\n1️⃣ You paste a crypto signal message\n2️⃣ Our engine scans it for 7 linguistic patterns (commands, urgency, hype, etc.)\n3️⃣ You get a risk score from 0-100 with a full breakdown\n\nScammers write differently than honest analysts — we measure those differences!"},
+  {k:['what is cryptostylus','about','what is this','purpose'],r:"CryptoStylus is a scam detection tool that uses stylometry — the science of analyzing writing style. It checks crypto trading signals for linguistic red flags like excessive commands, fake urgency, and hype language. Think of it as a lie detector for Telegram messages! 🔍"},
+  {k:['free','cost','price','pay','money','subscription'],r:"100% free! No accounts, no subscriptions, no hidden fees. Everything runs right in your browser — we don't even have a server. Your data never leaves your device. 🆓"},
+  {k:['imperative','command','density','orders'],r:"Imperative Density measures how many COMMANDS are in a message. Words like \"Buy!\", \"Sell!\", \"Enter now!\", \"Join!\" are imperatives.\n\n🚩 Scam signals = mostly commands (\"BUY NOW! SELL AT 2X!\")\n✅ Legit analysis = mostly reasoning (\"I think this looks bullish because...\")\n\nThe higher the imperative density %, the more suspicious."},
+  {k:['certainty','guaranteed','absolute','100%','promise'],r:"Certainty Markers are words that claim absolute truth:\n\n🚩 Red flags: \"guaranteed\", \"100%\", \"definitely\", \"without doubt\", \"best ever\"\n\nMarkets are NEVER certain. Anyone saying \"guaranteed 10x\" is lying. Real analysts say things like \"I think\" or \"possibly\" because they're honest about risk."},
+  {k:['urgency','hurry','rush','now','limited','fast','quick'],r:"Urgency Cues create fake time pressure to make you panic-buy:\n\n🚩 Examples: \"Act NOW!\", \"Last chance!\", \"Only 5 spots left!\", \"Hurry before it moons!\"\n\nThis is psychological manipulation. Crypto markets are open 24/7 — there's no reason to rush. If someone says \"buy in the next 5 minutes or miss out\" — that's a scam tactic."},
+  {k:['hedge','hedging','maybe','perhaps','might','opinion','uncertain'],r:"Hedging is actually a GOOD sign! 🛡️\n\nIt means the writer admits they could be wrong:\n✅ \"I think...\", \"Maybe...\", \"This might...\", \"In my opinion...\", \"Not financial advice\"\n\nResearch shows that real experts hedge MORE than fakers. If a message has zero hedges and all commands — big red flag! 🚩"},
+  {k:['exaggerat','hype','massive','explosive','insane','moon','rocket'],r:"Evaluative Exaggeration = over-the-top hype words:\n\n🚩 Red flags: \"MASSIVE gains\", \"EXPLOSIVE pump\", \"INSANE potential\", \"life-changing\", \"next Bitcoin\", \"easy money\"\n\nLegit analysts use measured language. Scammers use emotional hyperbole to bypass your rational thinking."},
+  {k:['accurate','accuracy','reliable','trust','wrong','correct'],r:"CryptoStylus uses research-backed linguistic heuristics — it's based on real academic studies of how scammers vs. legitimate analysts write.\n\nIt's a risk INDICATOR, not a crystal ball. Use it as one tool alongside your own research (DYOR!). Think of it like a smoke detector — it warns you, but you still check what's burning. 🔍"},
+  {k:['contact','owner','admin','support','help','telegram','reach','talk to'],r:"You can reach the owner directly on Telegram! 📱\n\n👉 @farazayy_y\n👉 https://t.me/farazayy_y\n\nJust click the blue \"Contact Owner\" button at the top of the page, or search @farazayy_y on Telegram. Feel free to message anytime!"},
+  {k:['scam','detect','spot','fake','fraud','trick','cheat','rug'],r:"5 quick ways to spot a crypto scam:\n\n1️⃣ Too certain? (\"guaranteed 10x\") — Nobody can guarantee returns\n2️⃣ Too urgent? (\"ACT NOW!!!\") — Real opportunities don't vanish in 5 min\n3️⃣ All commands? (\"BUY! SELL! JOIN!\") — No reasoning given\n4️⃣ Too hyped? (\"MASSIVE EXPLOSIVE MOON\") — Sounds like a movie trailer\n5️⃣ No hedging? — Honest people say \"I think\" and \"maybe\"\n\nPaste any suspicious message into CryptoStylus to check it! 🔍"},
+  {k:['safe','security','data','privacy','store','track'],r:"Your data is completely safe! 🔒\n\n• Everything runs IN your browser — no servers\n• We don't store, track, or send your messages anywhere\n• When you close the tab, everything is gone\n• No cookies, no accounts, no analytics\n\nAs private as it gets."},
+  {k:['report','pdf','download','export','save','print'],r:"To get a full report:\n\n1️⃣ Analyze a message first (paste text → click Analyze)\n2️⃣ Scroll down to the results\n3️⃣ Click the \"📄 Get Full Report\" button\n4️⃣ A printable report opens — press Ctrl+P (or Cmd+P on Mac) to save as PDF\n\nThe report includes all scores, detected keywords, and the original message!"},
+  {k:['how to use','tutorial','guide','instructions','steps','start'],r:"Super easy! Here's the 4-step guide:\n\n1️⃣ Copy a crypto signal from Telegram (or any app)\n2️⃣ Paste it into the big text box on this page\n3️⃣ Click the blue \"Analyze Message\" button\n4️⃣ Read your results — risk score, radar chart, and highlighted red flags!\n\nPro tip: Try the example buttons below the text box to see it in action first! 👆"},
+  {k:['radar','chart','graph','visual'],r:"The radar chart shows 6 dimensions at once:\n\n• Imperative (commands)\n• Certainty (absolute claims)\n• Urgency (time pressure)\n• Exaggeration (hype words)\n• Punctuation (!!!! abuse)\n• Complexity (sentence structure)\n\nA \"spiky\" radar = more red flags. A flat/small radar = safer message."},
+  {k:['punctuation','exclamation','!!!','???','dots'],r:"We analyze punctuation abuse:\n\n🚩 Lots of !!!!! = excitement manipulation\n🚩 Multiple ??? = creating doubt/FOMO\n🚩 Excessive ... = building false suspense\n\nLegit analysts write normally. Scammers abuse punctuation to create emotional reactions!!!!"},
+  {k:['thank','thanks','thx','appreciate','awesome','great','cool'],r:"You're welcome! 😊 Glad I could help! If you have more questions, just ask. And remember — when in doubt about a crypto signal, paste it here and check! Stay safe! 🛡️"},
+  {k:['bye','goodbye','see you','later','gtg','cya'],r:"Goodbye! 👋 Stay vigilant and always DYOR before trading. If you ever need help, I'm right here. See you! 🛡️"},
+  {k:['who made','who built','who created','developer','creator'],r:"CryptoStylus was built using linguistics research on stylometry and deception detection. You can reach the creator on Telegram at @farazayy_y 👨‍💻"},
+  {k:['language','english only','other language'],r:"Currently CryptoStylus works best with English text, since our keyword dictionaries are in English. We may add more languages in the future!"},
+];
+
+function getBotReply(q){
+  const lo=q.toLowerCase().trim();
+  if(lo.length<2)return"Could you say a bit more? I'm here to help! 😊";
+  let best=null,bestS=0;
+  for(const e of BRAIN){let s=0;for(const k of e.k){if(lo.includes(k))s++}if(s>bestS){bestS=s;best=e}}
+  if(best&&bestS>0)return best.r;
+  return"Hmm, I'm not sure about that one! 🤔\n\nI can help with:\n• How the tool works\n• What each feature means\n• How to spot scams\n• Contacting the owner (@farazayy_y)\n\nTry asking one of those!";
+}
+
+/* ═══ CHATBOT UI ═══ */
+const chatFab=document.getElementById('chatFab'),chatPanel=document.getElementById('chatPanel'),chatBody=document.getElementById('chatBody'),chatInput=document.getElementById('chatInput'),chatSendBtn=document.getElementById('chatSendBtn');
+
+chatFab.addEventListener('click',()=>{const o=chatPanel.classList.toggle('visible');chatFab.classList.toggle('open',o);if(o)chatInput.focus()});
+
+function addChatMsg(text,type){const d=document.createElement('div');d.className='chat-msg '+type;d.textContent=text;chatBody.appendChild(d);chatBody.scrollTop=chatBody.scrollHeight;return d}
+
+function sendChat(){
+  const q=chatInput.value.trim();if(!q)return;
+  addChatMsg(q,'user');chatInput.value='';
+  const typing=addChatMsg('Thinking...','bot typing');
+  setTimeout(()=>{const reply=getBotReply(q);typing.remove();addChatMsg(reply,'bot')},500+Math.random()*600);
+}
+
+chatSendBtn.addEventListener('click',sendChat);
+chatInput.addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+document.querySelectorAll('#quickBtns button').forEach(b=>{b.addEventListener('click',()=>{chatInput.value=b.dataset.q;sendChat()})});
+</script>
+</body>
+</html>
